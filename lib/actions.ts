@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 
 import {
   createMeeting as createMeetingInDB,
@@ -11,6 +12,17 @@ import {
 } from "@/lib/meetings-db";
 
 import { MeetingFormSchema, type MeetingFormState } from "@/lib/meeting-schema";
+
+// Verify that the current user is an authenticated bishopric member
+async function requireBishopric() {
+  const session = await auth();
+
+  const user = session?.user as { id?: string; role?: string } | undefined;
+
+  if (!user?.id || user.role !== "bishopric") {
+    throw new Error("Unauthorized: Bishopric access required.");
+  }
+}
 
 // Convert submitted FormData into structured meeting information
 function getMeetingFormData(formData: FormData) {
@@ -119,6 +131,8 @@ export async function createMeeting(
   _prevState: MeetingFormState,
   formData: FormData,
 ): Promise<MeetingFormState> {
+  await requireBishopric();
+
   const validatedFields = MeetingFormSchema.safeParse(
     getMeetingFormData(formData),
   );
@@ -152,6 +166,8 @@ export async function updateMeeting(
   _prevState: MeetingFormState,
   formData: FormData,
 ): Promise<MeetingFormState> {
+  await requireBishopric();
+
   if (!Number.isInteger(id) || id <= 0) {
     return {
       message: "Invalid meeting ID.",
@@ -197,7 +213,10 @@ export async function deleteMeeting(
   id: number,
   formData: FormData,
 ): Promise<void> {
+  await requireBishopric();
+
   void formData;
+
   if (!Number.isInteger(id) || id <= 0) {
     throw new Error("Invalid meeting ID.");
   }
